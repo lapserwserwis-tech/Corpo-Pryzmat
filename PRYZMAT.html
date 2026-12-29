@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PRYZMAT · Interactive tour</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a101d;color:#eef4ff;font:16px/1.5 system-ui,sans-serif;--mint:#72ebd1;--dim:#b1bfd7;--line:#30405c}
+header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,main{max-width:1160px;margin:auto;padding:24px 32px}header{border-bottom:1px solid var(--line)}
+.logo{font-size:20px;letter-spacing:3px;font-weight:800}.tag,small{font-size:12px;letter-spacing:1.4px;font-weight:700;color:var(--mint);text-transform:uppercase}
+.tag{margin-right:auto;border:1px solid #33766f;border-radius:20px;padding:5px 12px}
+button{color:inherit;font:inherit;font-size:15px;font-weight:600;background:#18263e;border:1px solid #445777;border-radius:10px;padding:10px 16px;cursor:pointer;overflow-wrap:anywhere}
+button:hover:not(:disabled){border-color:var(--mint);background:#243955}button:focus-visible{outline:3px solid #ffd78c;outline-offset:3px}button:disabled{opacity:.42;cursor:default}
+.primary,button[aria-pressed=true]{color:#091d24;background:var(--mint);border-color:transparent}.primary:hover:not(:disabled),button[aria-pressed=true]:hover{background:#a2ffe8}
+main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding-top:36px}
+nav{display:grid;gap:5px;align-content:start}nav button{display:flex;gap:14px;align-items:center;text-align:left;background:none;border-color:transparent;color:var(--dim);font-weight:500;padding:12px}
+nav span{font:14px monospace;color:#93abd2}nav [aria-current=step]{background:#1b2b45;color:white;border-color:#435778}nav [aria-current] span{color:var(--mint)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-.03em;margin:10px 0 14px}p{color:var(--dim);margin:10px 0 20px;max-width:72ch}
+article{border:1px solid var(--line);border-radius:20px;background:#101b30;overflow:hidden}
+.sky{background:linear-gradient(112deg,#183255,#332b63);position:relative;padding:22px 26px;isolation:isolate}.sky svg{position:absolute;height:100%;right:0;top:0;z-index:-1}.sky strong{display:block;font-size:23px}
+section{padding:24px 26px}section p{color:#d1dcf0;margin-top:0}output{display:block;white-space:pre-line;overflow-wrap:anywhere;color:var(--mint);padding:16px 0 0;margin-top:20px;border-top:1px solid var(--line)}
+footer{margin-top:22px;justify-content:space-between}#note{font-size:14px;margin:16px 0}#restart{font-size:13px;background:none;border-color:transparent;color:var(--dim)}
+progress{width:100%;height:6px;accent-color:var(--mint)}.danger{color:#ffb4b1;border-color:#be6574;background:#421f33}.quiz{display:grid;gap:10px;margin-bottom:20px}.quiz button{text-align:left}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:18px}nav{display:flex;overflow:auto;padding:4px}nav button{flex-shrink:0}header,main{padding:16px}section,.sky{padding:18px}.sky svg{opacity:.35}header{gap:8px}.tag{order:3;width:100%;text-align:center}.logo{margin-right:auto}footer{gap:6px}button{padding:10px 12px}}
+</style></head>
+<body><header><svg width="35" height="34" viewBox="0 0 36 34" aria-hidden="true"><path d="M18 2L2 31H34Z" fill="none" stroke="#77e9db" stroke-width="2"/><path d="M18 2V22L2 31" fill="none" stroke="#da9fff" stroke-width="2"/><path d="M18 22L34 31" stroke="#ffca78" stroke-width="2"/></svg><div class="logo">PRYZMAT</div><div class="tag" id="tag"></div><button id="en" lang="en">EN</button><button id="pl" lang="pl">PL</button></header>
+<main><nav id="nav"></nav><div><div class="row"><small id="count"></small><progress max="8" id="bar"></progress></div><h1 tabindex="-1" id="title"></h1><p id="intro"></p>
+<article><div class="sky"><svg viewBox="0 0 340 110" aria-hidden="true"><path d="M35 64L92 29L148 45L184 85L268 56L274 15L148 45" fill="none" stroke="#8ba8d5"/><g fill="#e1edff"><circle cx="35" cy="64" r="3"/><circle cx="92" cy="29" r="4"/><circle cx="148" cy="45" r="5"/><circle cx="184" cy="85" r="3"/><circle cx="268" cy="56" r="4"/><circle cx="274" cy="15" r="3"/><path d="M224 19l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></g></svg><small id="label"></small><strong id="project"></strong></div>
+<section><p id="guide"></p><div id="actions" class="row"></div><output id="out" aria-live="polite"></output></section></article>
+<footer><button id="back"></button><button id="restart"></button><button id="next" class="primary"></button></footer><p id="note"></p></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let polish=false,step=0,opened=false,model=-1,client=0,repair=[0,0],read=[0,0],checked=[false,false],stopped=false,verified=false,result=false,report=-1,answers=[-1,-1,-1];
+const t=(a,b)=>polish?b:a,clients=['Codex','Claude'],models=['Groq · llama-3.1-8b-instant','Google Gemini · gemini-2.5-flash-lite'];
+function resetSession(){read=[0,0];checked=[false,false];stopped=verified=false}
+function reset(){opened=false;model=report=-1;client=0;repair=[0,0];result=false;answers.fill(-1);resetSession();go(0)}
+function go(n){step=n;render();$('title').focus({preventScroll:true});$('title').scrollIntoView({block:'nearest'})}
+function btn(root,name,fn,selected,cls=''){let b=document.createElement('button');b.textContent=name;b.className=cls;if(selected!==undefined)b.setAttribute('aria-pressed',selected);b.onclick=fn;root.append(b);return b}
+function render(){
+const names=t(['Project','Model','MCP setup','Client read','STOP','Result','Report','Quick quiz'],['Projekt','Model','Konfiguracja MCP','Odczyt klienta','STOP','Wynik','Zgłoszenie','Krótki test']);
+document.documentElement.lang=polish?'pl':'en';document.title='PRYZMAT · '+names[step];
+$('tag').textContent=t('Offline simulation','Symulacja offline');$('en').setAttribute('aria-pressed',!polish);$('pl').setAttribute('aria-pressed',polish);
+$('count').textContent=t('Guided tour','Samouczek')+'   /   0'+(step+1)+'   /   08';$('bar').value=step+1;$('bar').setAttribute('aria-label',$('count').textContent);
+const nav=$('nav');nav.replaceChildren();names.forEach((v,i)=>{const b=btn(nav,v,()=>go(i)),s=document.createElement('span');s.textContent='0'+(i+1);b.prepend(s);if(i===step)b.setAttribute('aria-current','step')});
+const active=nav.querySelector('[aria-current]');nav.scrollLeft=active.offsetLeft-nav.firstElementChild.offsetLeft;
+$('label').textContent=t('Sample workspace','Przykładowa przestrzeń');$('project').textContent=t('Night sky guide','Przewodnik po nocnym niebie');
+$('back').textContent=t('← Back','← Wstecz');$('back').disabled=!step;$('restart').textContent=t('Start over','Od początku');$('next').textContent=step===7?t('Restart tour','Powtórz pokaz'):t('Next →','Dalej →');
+$('note').textContent=t('Practice only. No connections, file changes or email. Reloading clears all choices.','Tylko ćwiczenie. Bez połączeń, zmian plików i poczty. Odświeżenie czyści wybory.');
+const a=$('actions');a.replaceChildren();a.className='row';
+const action=(name,fn,sel,cls)=>btn(a,name,()=>{let i=[...a.children].indexOf(document.activeElement);fn();render();const target=a.children[i];if(target&&!target.disabled)target.focus({preventScroll:true});else next.focus({preventScroll:true})},sel,cls);
+function page(title,intro,guide,out){$('title').textContent=title;$('intro').textContent=intro;$('guide').textContent=guide;$('out').textContent=out}
+const who=clients[client],pick=()=>clients.forEach((v,i)=>action(v,()=>client=i,i===client));
+const need=t('Choose a model in step 02.','Wybierz model w kroku 02.');
+switch(step){
+case 0:
+page(t('A project under the stars','Projekt pod gwiazdami'),t('Explore a fictional astronomy workshop. Choose a model, check two client connections and review a sample result.','Poznaj fikcyjny projekt warsztatów astronomicznych. Wybierz model, sprawdź połączenia dwóch klientów i obejrzyj przykładowy wynik.'),t('The workspace groups chats, files and project notes. Open the example to see its brief.','Przestrzeń pracy łączy rozmowy, pliki i notatki projektu. Otwórz przykład, aby poznać założenia.'),opened?t('Project notes · Beginners, 30 minutes, no telescope.\nFile · sky-guide.txt   /   Chat · First walk','Notatki projektu · Początkujący, 30 minut, bez teleskopu.\nPlik · sky-guide.txt   /   Czat · Pierwszy spacer'):t('Private project · No shared files','Projekt prywatny · Brak udostępnionych plików'));
+action(opened?t('Hide details','Ukryj szczegóły'):t('Open example','Otwórz przykład'),()=>opened=!opened);break;
+case 1:
+page(t('Choose a text model','Wybierz model tekstowy'),t('Project settings → Provider and model. The catalog lists supported routes. Availability and cost depend on the provider.','Ustawienia projektu → Dostawca i model. Katalog pokazuje obsługiwane połączenia. Dostępność i koszt zależą od dostawcy.'),t('Pick one catalog entry for the fictional result. Changing it clears that result and its report.','Wybierz pozycję katalogu do przykładowego wyniku. Zmiana modelu czyści wynik i jego zgłoszenie.'),model<0?t('No model selected','Nie wybrano modelu'):models[model]+t(' · Selected for this demo only',' · Wybór tylko w pokazie'));
+models.forEach((v,i)=>action(v,()=>{if(model!==i){model=i;result=false;report=-1}},model===i));break;
+case 2:
+pick();page(t('Repair a missing MCP entry','Napraw brakujący wpis MCP'),t('Settings → MCP setup. Inspect each client separately. Keep one PRYZMAT entry per client. Stop on unknown or conflicting entries.','Ustawienia → Konfiguracja MCP. Sprawdź klientów osobno. Zachowaj jeden wpis PRYZMAT na klienta. Przerwij przy obcym lub sprzecznym wpisie.'),client?t('Claude Code uses the project’s .mcp.json. After manual review, only the missing pryzmat entry is merged under mcpServers. Other servers and global settings stay intact. Restart Claude and reopen the same project.','Claude Code korzysta z .mcp.json projektu. Po ręcznej kontroli uzupełnia się tylko wpis pryzmat w mcpServers. Pozostałe serwery i ustawienia globalne pozostają bez zmian. Po restarcie Claude wraca do tego samego projektu.'):t('Codex → Check and configure bridge. The app can back up config.toml and add a missing entry after separate review and permission. Refresh MCP or restart the client. A matching manual FOREIGN entry should be tested, never duplicated.','Codex → Sprawdź i uzupełnij most. Po osobnej kontroli i zgodzie aplikacja może wykonać kopię config.toml i dodać brakujący wpis. Odśwież MCP lub uruchom klienta ponownie. Zgodny ręczny wpis FOREIGN wymaga próby odczytu, bez duplikatu.'),clients.map((v,i)=>v+' · '+(repair[i]?t('One entry · read required','Jeden wpis · potrzebny odczyt'):t('Missing entry','Brak wpisu'))).join('\n'));
+action(t('Simulate repair','Symuluj naprawę'),()=>repair[client]=1).disabled=!!repair[client];break;
+case 3:
+pick();page(t('Verify both sides','Sprawdź obie strony'),t('Sessions → Diagnostics only. A short diagnostic session exposes no projects. In a fresh conversation the client reads diagnostics_get once.','Sesje → Tylko diagnostyka. Krótka sesja diagnostyczna nie udostępnia projektów. W nowej rozmowie klient wykonuje jeden odczyt diagnostics_get.'),t('Check connection only checks status. Compare the fresh client result with the recent read on its PRYZMAT card. Repeat for the second client.','Sprawdź połączenie jedynie sprawdza stan. Porównaj świeży wynik klienta z ostatnim odczytem na jego karcie PRYZMAT. Powtórz dla drugiego klienta.'),clients.map((v,i)=>v+' · '+(stopped?t('Access ended','Dostęp zakończony'):!repair[i]?t('Missing entry · step 03','Brak wpisu · krok 03'):read[i]===2?t('Connected after a read','Połączono po odczycie'):read[i]?t('Client received diagnostics · check PRYZMAT','Klient odebrał diagnostykę · sprawdź PRYZMAT'):checked[i]?t('No fresh read','Brak świeżego odczytu'):t('Waiting for a read','Oczekiwanie na odczyt'))).join('\n'));
+if(stopped)action(t('New simulation','Nowa symulacja'),resetSession);else{
+action(t('Simulate read','Symuluj odczyt'),()=>read[client]=1).disabled=!repair[client]||!!read[client];
+action(t('Check connection','Sprawdź połączenie'),()=>{checked[client]=true;if(read[client])read[client]=2}).disabled=!repair[client]}
+break;
+case 4:
+page(t('End temporary access','Zakończ dostęp tymczasowy'),t('Session STOP ends sharing and renewal. Check status and the queue, then verify that protected reads are denied.','STOP w sesji kończy udostępnianie i odnawianie. Sprawdź stan i kolejkę, a następnie odmowę chronionego odczytu.'),t('Stopping a chat response only interrupts local receipt. Neither action takes back data already transmitted or reverses charges.','Zatrzymanie odpowiedzi w czacie przerywa jedynie lokalny odbiór. Żadne z tych działań nie cofa przekazanych danych ani kosztów.'),!stopped?t('Scenario · Temporary diagnostics session','Scenariusz · Tymczasowa sesja diagnostyczna'):t('Sharing off · Queue empty','Udostępnianie wyłączone · Kolejka pusta')+(verified?t('\nProtected read denied · Codex and Claude','\nOdmowa chronionego odczytu · Codex i Claude'):''));
+action('STOP',()=>stopped=true,undefined,'danger').disabled=stopped;
+action(t('Verify denial','Sprawdź odmowę'),()=>verified=true).disabled=!stopped||verified;break;
+case 5:
+page(t('Inspect a saved result','Obejrzyj zapisany wynik'),t('This separate example shows a past manual chat. Diagnostic access never runs a model.','Ten oddzielny przykład pokazuje wcześniejszy czat ręczny. Dostęp diagnostyczny nie uruchamia modelu.'),t('Compare the task queue with the chat. If confirmation is missing, check the original task and provider usage before retrying.','Porównaj kolejkę zadań z czatem. Przy braku potwierdzenia sprawdź pierwotne zadanie i zużycie u dostawcy przed ponowieniem.'),model<0?need:models[model]+(result?t('\nCompleted · Example reply\n10 min to adjust to darkness, 10 to find a triangle of stars, 10 to sketch it.','\nUkończono · Przykładowa odpowiedź\n10 minut na przywyknięcie do ciemności, 10 na znalezienie trójkąta gwiazd i 10 na szkic.'):t(' · Sample history',' · Przykładowa historia')));
+action(t('Show result','Pokaż wynik'),()=>result=true).disabled=model<0||result;break;
+case 6:{
+const opts=t(['Works','Does not work','I have a problem'],['Działa','Nie działa','Mam problem']);
+page(t('Preview a model report','Podgląd zgłoszenia wyniku'),t('Project settings → Report result. Only exact catalog models qualify. Choose a sample rating to inspect the preview.','Ustawienia projektu → Zgłoś wynik. Dostępne są wyłącznie dokładne modele katalogowe. Wybierz przykładową ocenę, by zobaczyć podgląd.'),t('Leave private information out. A draft does not confirm delivery. This exercise ends at preview and never opens email.','Pomiń dane prywatne. Szkic nie potwierdza doręczenia. Ćwiczenie kończy się na podglądzie i nie otwiera poczty.'),!result?t('Open the example result in step 06.','Otwórz przykładowy wynik w kroku 06.'):report<0?t('Pick a sample rating','Wybierz przykładową ocenę'):t('Preview · Sample #047','Podgląd · Przykład nr 047')+'\n'+models[model]+' · DEFAULT\nPRYZMAT 1.0.0 beta · '+t('EN','PL')+' · '+opts[report]+t('\nNo note · Nothing sent','\nBez uwagi · Niczego nie wysłano'));
+opts.forEach((v,i)=>action(v,()=>report=i,report===i).disabled=!result);break}
+case 7:{
+let qs=t([['What verifies the connection?','An MCP entry','A fresh read on both sides'],['After STOP, what should a protected read show?','Access denied','Project contents'],['What does a report preview confirm?','Delivery','Only the proposed content']],[['Co potwierdza połączenie?','Wpis MCP','Świeży odczyt po obu stronach'],['Co powinien pokazać chroniony odczyt po STOP?','Odmowę dostępu','Treść projektu'],['Co potwierdza podgląd zgłoszenia?','Doręczenie','Tylko proponowaną treść']]);
+const key=[1,0,1],score=answers.filter((x,i)=>x===key[i]).length;
+page(t('Check your understanding','Sprawdź swoją wiedzę'),t('Three questions. Change an answer to try again.','Trzy pytania. Możesz poprawić odpowiedzi.'),'',t('Score','Wynik')+' · '+score+'/3'+(score===3?t('   ✓ Tour complete','   ✓ Pokaz ukończony'):''));
+a.className='quiz';qs.forEach(([q,...opts],i)=>{let strong=document.createElement('strong');strong.textContent=q+(answers[i]<0?'':answers[i]===key[i]?t(' ✓ Correct',' ✓ Dobrze'):t(' · Try again',' · Spróbuj ponownie'));a.append(strong);opts.forEach((v,j)=>action(v,()=>answers[i]=j,answers[i]===j))});break}
+}}
+$('en').onclick=()=>{polish=false;render()};$('pl').onclick=()=>{polish=true;render()};$('back').onclick=()=>go(step-1);$('next').onclick=()=>step===7?reset():go(step+1);$('restart').onclick=reset;render();
+</script></body></html>
